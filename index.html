@@ -114,7 +114,7 @@ function open(){return new Promise((res,rej)=>{const r=indexedDB.open("schedule"
  r.onupgradeneeded=()=>{const d=r.result;
   if(!d.objectStoreNames.contains("events")){d.createObjectStore("events",{keyPath:"id"}).createIndex("date","date")}
   if(!d.objectStoreNames.contains("photos")){d.createObjectStore("photos",{keyPath:"id"}).createIndex("ev","ev")}};
- r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+ r.onblocked=()=>alert('他のタブやアプリを閉じてから、もう一度開いてください。');r.onsuccess=()=>{db=r.result;db.onversionchange=()=>db.close();res()};r.onerror=()=>rej(r.error)})}
 const tx=(m)=>db.transaction("events",m).objectStore("events");
 const wrap=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const ptx=m=>db.transaction("photos",m).objectStore("photos");
@@ -211,7 +211,7 @@ $("file").onchange=async e=>{
  for(const f of e.target.files){try{const b=await shrink(f);ph.push({id:crypto.randomUUID(),blob:b,url:URL.createObjectURL(b),isNew:true})}catch(_){$("err").textContent="読み込めない写真がありました。"}}
  e.target.value="";dirty=true;renderPh()};
 $("vclose").onclick=()=>$("vw").close();
-dlg.addEventListener("close",()=>{ph.forEach(p=>URL.revokeObjectURL(p.url));ph=[];phDel=[]});
+$("dlg").addEventListener("close",()=>{ph.forEach(p=>URL.revokeObjectURL(p.url));ph=[];phDel=[]});
 
 /* ---- dialog ---- */
 const dlg=$("dlg");
@@ -254,7 +254,7 @@ $("fab").onclick=()=>openDlg(null);
 
 (async()=>{await open();await load();render();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
- navigator.storage?.persist?.();})();
+ navigator.storage?.persist?.();})().catch(e=>{$('dayinfo').textContent='起動に失敗しました：'+e});
 </script>
 </body>
 </html>
