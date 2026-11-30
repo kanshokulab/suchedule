@@ -105,7 +105,7 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
 <dialog id="mdlg">
   <b style="font-size:19px">データの保存とバックアップ</b>
   <p style="font-size:15px;line-height:1.6">・予定と写真は、<b>このスマホのこのブラウザの中だけ</b>に保存されます。外には送られません。<br>・ブラウザのデータを消したり、端末を変えたりすると、予定は消えます。<br>・バックアップのファイルを保存しておけば、あとから戻せます。<br>・復元すると、今のデータはバックアップの内容に<b>置き換わります</b>。</p>
-  <p style="font-size:15px">予定を<b>長押し</b>すると、「2026年12月1日15時30分予定名」の形でコピーできます。</p>
+  <p style="font-size:15px">予定を<b>長押し</b>すると、「2026年12月1日15時30分　予定名」の形でコピーできます。</p>
   <p id="last" style="font-weight:700"></p>
   <button type="button" class="btn2" id="bk">バックアップを保存</button>
   <button type="button" class="btn2" id="rs" style="margin-top:10px">バックアップから復元</button>
@@ -178,7 +178,7 @@ $("cadd").onclick=()=>{cats.push({id:"c"+Date.now(),name:"新しい分類",color
 $("cdone").onclick=()=>{cats.forEach(c=>c.name=c.name.trim()||"無題");saveCats();fillCats($("c").value);$("cdlg").close();render()};
 
 /* ---- copy ---- */
-const jp=e=>{const d=new Date(e.date+"T00:00"),h=Math.floor(e.start/60),m=e.start%60;return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日${h}時${m?m+"分":""}${e.title}`};
+const jp=e=>{const d=new Date(e.date+"T00:00"),h=Math.floor(e.start/60),m=e.start%60;return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日${h}時${m?m+"分":""}　${e.title}`};
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display="none",2500)}
 async function copyEvent(e){
  const t=jp(e);let ok=false;
@@ -203,7 +203,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v7）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v8）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
