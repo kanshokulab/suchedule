@@ -62,6 +62,7 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
   <input type="date" id="picker" style="position:absolute;opacity:0;pointer-events:none;width:1px">
   <button class="today" id="today">今日</button>
   <button class="nav" id="next" aria-label="次の日">›</button>
+  <button class="nav" id="menu" aria-label="データの保存とバックアップ">☰</button>
 </header>
 <div id="dayinfo"></div>
 <div id="tl"></div>
@@ -90,6 +91,17 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
       <button type="button" class="save" id="save">保存</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="mdlg">
+  <b style="font-size:19px">データの保存とバックアップ</b>
+  <p style="font-size:15px;line-height:1.6">・予定と写真は、<b>このスマホのこのブラウザの中だけ</b>に保存されます。外には送られません。<br>・ブラウザのデータを消したり、端末を変えたりすると、予定は消えます。<br>・バックアップのファイルを保存しておけば、あとから戻せます。<br>・復元すると、今のデータはバックアップの内容に<b>置き換わります</b>。</p>
+  <p id="last" style="font-weight:700"></p>
+  <button type="button" class="btn2" id="bk">バックアップを保存</button>
+  <button type="button" class="btn2" id="rs" style="margin-top:10px">バックアップから復元</button>
+  <input type="file" id="rfile" accept=".json,application/json" hidden>
+  <p id="mmsg" role="status" style="min-height:1.4em"></p>
+  <div class="btns"><button type="button" class="save" id="mclose">閉じる</button></div>
 </dialog>
 
 <dialog id="vw"><img id="vimg" alt="添付写真" style="width:100%;border-radius:12px"><div class="btns"><button type="button" class="save" id="vclose">閉じる</button></div></dialog>
@@ -165,7 +177,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v3）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v4）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -243,6 +255,45 @@ $("save").onclick=async()=>{
 $("del").onclick=async()=>{if(!confirm(`「${editing.title}」を削除します。元に戻せません。よろしいですか？`))return;
  for(const p of await getPhotos(editing.id))await wrap(ptx("readwrite").delete(p.id));
  await rm(editing.id);dirty=false;dlg.close();await load();render()};
+
+/* ---- backup ---- */
+const say=m=>$("mmsg").textContent=m;
+const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function lastLine(){let d=null;try{d=localStorage.getItem("lastBackup")}catch(_){}$("last").textContent=d?"最後のバックアップ："+d:"まだバックアップを保存していません。"}
+$("menu").onclick=()=>{say("");lastLine();$("mdlg").showModal()};
+$("mclose").onclick=()=>$("mdlg").close();
+$("bk").onclick=async()=>{
+ try{
+  say("作成中です…");
+  const evs=await wrap(tx("readonly").getAll()),phs=await wrap(ptx("readonly").getAll());
+  const parts=['{"app":"schedule","v":1,"at":"'+new Date().toISOString()+'","cats":'+JSON.stringify(cats)+',"events":'+JSON.stringify(evs)+',"photos":['];
+  for(let i=0;i<phs.length;i++)parts.push((i?",":"")+JSON.stringify({id:phs[i].id,ev:phs[i].ev,data:await b2d(phs[i].blob)}));
+  parts.push("]}");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(parts,{type:"application/json"}));
+  a.download="schedule-backup-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  try{localStorage.setItem("lastBackup",ymd(new Date()))}catch(_){}
+  lastLine();say(`保存しました（予定${evs.length}件・写真${phs.length}枚）。ダウンロード先のファイルを、Googleドライブなど別の場所にも置いておくと安心です。`);
+ }catch(e){say("バックアップに失敗しました："+e)}
+};
+$("rs").onclick=()=>$("rfile").click();
+$("rfile").onchange=async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{
+  let d;try{d=JSON.parse(await f.text())}catch(_){return say("このファイルは読み込めません。")}
+  if(d.app!=="schedule"||!Array.isArray(d.events))return say("このアプリのバックアップファイルではありません。");
+  const n=(d.photos||[]).length;
+  if(!confirm(`バックアップの日付：${(d.at||"").slice(0,10)}\n予定${d.events.length}件・写真${n}枚\n\n今のデータはすべて消えて、これに置き換わります。よろしいですか？`))return;
+  say("復元中です…");
+  const photos=[];for(const p of d.photos||[])photos.push({id:p.id,ev:p.ev,blob:await (await fetch(p.data)).blob()});
+  const t=db.transaction(["events","photos"],"readwrite");
+  t.objectStore("events").clear();t.objectStore("photos").clear();
+  d.events.forEach(x=>t.objectStore("events").put(x));photos.forEach(x=>t.objectStore("photos").put(x));
+  await new Promise((res,rej)=>{t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error)});
+  if(Array.isArray(d.cats)&&d.cats.length){cats=d.cats;saveCats()}
+  await load();render();say("復元しました。");
+ }catch(err){say("復元に失敗しました。今のデータは変わっていません："+err)}
+};
 
 /* ---- nav ---- */
 const go=async d=>{day=d;await load();render();scrollTo(0,0)};
