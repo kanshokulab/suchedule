@@ -18,7 +18,7 @@ header .nav{min-width:52px;height:52px;font-size:24px;border-radius:12px}
 header .date{flex:1;text-align:center;font-weight:700;font-size:19px;height:52px}
 header .today{font-size:15px;min-width:56px;height:44px;border:1px solid #fff8;border-radius:22px}
 #dayinfo{padding:8px 14px;color:var(--sub);font-size:15px}
-#tl{position:relative;height:calc(var(--h)*24);margin:0 10px 120px 0;touch-action:pan-y}
+#tl{position:relative;height:calc(var(--h)*24);margin:0 10px 0 0;touch-action:pan-y}
 .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-size:14px;color:var(--sub);padding-left:6px}
 .hr span{position:absolute;top:2px;width:42px}
 #tl .hit{position:absolute;left:52px;right:0;top:0;bottom:0}
@@ -86,6 +86,7 @@ input[type=text],input[type=date],select,textarea{width:100%;min-height:52px;fon
 <div id="bar"><div id="dayinfo"></div><button type="button" id="rv">振り返り</button></div>
 <div id="adbox"></div>
 <div id="tl"></div>
+<div id="sp" style="height:calc(160px + env(safe-area-inset-bottom))"></div>
 <div id="mv" style="display:none"></div>
 <div id="toast" role="status"></div>
 <div id="tabs"><button type="button" id="t1" class="on">タイムライン</button><button type="button" id="t2">1か月</button></div>
@@ -241,13 +242,13 @@ function renderMonth(){
 }
 async function setTab(t){tab=t;await load();render();scrollTo(0,0)}
 function render(){
- const dm=tab==="day";["tl","bar","adbox"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=dm?"none":"";
+ const dm=tab==="day";["tl","sp","bar","adbox"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=dm?"none":"";
  $("t1").classList.toggle("on",dm);$("t2").classList.toggle("on",!dm);
  if(!dm){renderMonth();return}
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v9）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v10）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
