@@ -165,7 +165,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v3）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -253,7 +253,7 @@ $("picker").onchange=e=>e.target.value&&go(e.target.value);
 $("fab").onclick=()=>openDlg(null);
 
 (async()=>{await open();await load();render();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
- if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+ if("serviceWorker"in navigator){if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());navigator.serviceWorker.register("sw.js").catch(()=>{})}
  navigator.storage?.persist?.();})().catch(e=>{$('dayinfo').textContent='起動に失敗しました：'+e});
 </script>
 </body>
