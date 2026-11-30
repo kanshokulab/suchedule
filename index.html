@@ -51,6 +51,14 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
 .th{position:relative;width:88px;height:88px}
 .th img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .th .x{position:absolute;top:-8px;right:-8px;width:40px;height:40px;border-radius:20px;border:2px solid var(--bg);background:var(--ng);color:#fff;font-size:20px}
+#bar{display:flex;align-items:center;padding-right:10px}#bar #dayinfo{flex:1}
+#rv{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700}
+.rcard{border:1.5px solid var(--line);border-left:6px solid var(--cc);border-radius:10px;padding:8px 10px;margin:8px 0}
+.rcard p{margin:4px 0;font-size:15px;white-space:pre-wrap}.rcard small{color:var(--sub)}
+.rph{display:flex;gap:6px;flex-wrap:wrap}.rph img{width:72px;height:72px;object-fit:cover;border-radius:8px}
+#rbody h3{margin:14px 0 4px;font-size:17px}
+#toast{display:none;position:fixed;left:16px;right:96px;bottom:calc(24px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;z-index:40;font-size:15px}
+.ev{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #err{color:var(--ng);min-height:1.4em;margin:6px 0 0;font-size:15px}
 #empty{padding:6px 14px;color:var(--sub)}
 </style>
@@ -64,8 +72,9 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
   <button class="nav" id="next" aria-label="次の日">›</button>
   <button class="nav" id="menu" aria-label="データの保存とバックアップ">☰</button>
 </header>
-<div id="dayinfo"></div>
+<div id="bar"><div id="dayinfo"></div><button type="button" id="rv">振り返り</button></div>
 <div id="tl"></div>
+<div id="toast" role="status"></div>
 <button id="fab" aria-label="予定を追加">＋</button>
 
 <dialog id="dlg">
@@ -96,12 +105,19 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
 <dialog id="mdlg">
   <b style="font-size:19px">データの保存とバックアップ</b>
   <p style="font-size:15px;line-height:1.6">・予定と写真は、<b>このスマホのこのブラウザの中だけ</b>に保存されます。外には送られません。<br>・ブラウザのデータを消したり、端末を変えたりすると、予定は消えます。<br>・バックアップのファイルを保存しておけば、あとから戻せます。<br>・復元すると、今のデータはバックアップの内容に<b>置き換わります</b>。</p>
+  <p style="font-size:15px">予定を<b>長押し</b>すると、「2026年12月1日15時30分予定名」の形でコピーできます。</p>
   <p id="last" style="font-weight:700"></p>
   <button type="button" class="btn2" id="bk">バックアップを保存</button>
   <button type="button" class="btn2" id="rs" style="margin-top:10px">バックアップから復元</button>
   <input type="file" id="rfile" accept=".json,application/json" hidden>
   <p id="mmsg" role="status" style="min-height:1.4em"></p>
   <div class="btns"><button type="button" class="save" id="mclose">閉じる</button></div>
+</dialog>
+
+<dialog id="rdlg">
+  <b id="rtitle" style="font-size:19px"></b>
+  <div id="rbody"></div>
+  <div class="btns"><button type="button" class="save" id="rclose">閉じる</button></div>
 </dialog>
 
 <dialog id="vw"><img id="vimg" alt="添付写真" style="width:100%;border-radius:12px"><div class="btns"><button type="button" class="save" id="vclose">閉じる</button></div></dialog>
@@ -161,6 +177,16 @@ $("cm").onclick=()=>{renderCats();$("cdlg").showModal()};
 $("cadd").onclick=()=>{cats.push({id:"c"+Date.now(),name:"新しい分類",color:PAL[cats.length%PAL.length]});saveCats();renderCats();$("clist").scrollTop=1e5};
 $("cdone").onclick=()=>{cats.forEach(c=>c.name=c.name.trim()||"無題");saveCats();fillCats($("c").value);$("cdlg").close();render()};
 
+/* ---- copy ---- */
+const jp=e=>{const d=new Date(e.date+"T00:00"),h=Math.floor(e.start/60),m=e.start%60;return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日${h}時${m?m+"分":""}${e.title}`};
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display="none",2500)}
+async function copyEvent(e){
+ const t=jp(e);let ok=false;
+ try{await navigator.clipboard.writeText(t);ok=true}catch(_){try{const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(_){}}
+ if(ok&&navigator.vibrate)navigator.vibrate(30);
+ toast(ok?"コピーしました："+t:"コピーできませんでした");
+}
+
 /* ---- layout (overlap lanes) ---- */
 function lanes(list){
  const L=[...list].sort((a,b)=>a.start-b.start||a.end-b.end);let out=[],cl=[],end=0;
@@ -177,7 +203,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v4）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v7）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -187,9 +213,14 @@ function render(){
   el.className=`ev${e.done?" done":""}${x.ov?" ov":""}`;
   el.style.cssText=`top:${e.start/60*H}px;height:${Math.max((e.end-e.start)/60*H,30)}px;left:calc(52px + (100% - 52px)*${x.lane/x.n});width:calc((100% - 52px)*${1/x.n} - 2px)`;
   el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${esc(cat(e.cat).name)}${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
-  el.onclick=ev=>{ev.stopPropagation();openDlg(e)};
+  let sx=0,sy=0;const stop=()=>clearTimeout(el._t);
+  el.oncontextmenu=ev=>ev.preventDefault();
+  el.onpointerdown=ev=>{el._lp=false;sx=ev.clientX;sy=ev.clientY;stop();el._t=setTimeout(()=>{el._lp=true;copyEvent(e)},500)};
+  el.onpointermove=ev=>{if(Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>10)stop()};
+  el.onpointerup=el.onpointercancel=el.onpointerleave=stop;
+  el.onclick=ev=>{ev.stopPropagation();if(el._lp){el._lp=false;return}openDlg(e)};
   const c=document.createElement("button");c.className="chk";c.textContent=e.done?"☑":"☐";c.setAttribute("aria-label","完了を切り替え");
-  c.onclick=async ev=>{ev.stopPropagation();e.done=!e.done;await put(e);await load();render()};
+  c.onclick=async ev=>{ev.stopPropagation();if(el._lp){el._lp=false;return}e.done=!e.done;await put(e);await load();render();};
   el.appendChild(c);tl.appendChild(el);
  }
  drawNow();
@@ -254,7 +285,7 @@ $("save").onclick=async()=>{
 };
 $("del").onclick=async()=>{if(!confirm(`「${editing.title}」を削除します。元に戻せません。よろしいですか？`))return;
  for(const p of await getPhotos(editing.id))await wrap(ptx("readwrite").delete(p.id));
- await rm(editing.id);dirty=false;dlg.close();await load();render()};
+ await rm(editing.id);dirty=false;dlg.close();await load();render();};
 
 /* ---- backup ---- */
 const say=m=>$("mmsg").textContent=m;
@@ -293,6 +324,32 @@ $("rfile").onchange=async e=>{
   if(Array.isArray(d.cats)&&d.cats.length){cats=d.cats;saveCats()}
   await load();render();say("復元しました。");
  }catch(err){say("復元に失敗しました。今のデータは変わっていません："+err)}
+};
+
+/* ---- review ---- */
+let rUrls=[];
+$("rclose").onclick=()=>$("rdlg").close();
+$("rdlg").addEventListener("close",()=>{rUrls.forEach(u=>URL.revokeObjectURL(u));rUrls=[]});
+$("rv").onclick=async()=>{
+ const box=$("rbody");box.innerHTML="";
+ $("rtitle").textContent=$("dateBtn").textContent+"の振り返り";
+ const list=[...events].sort((a,b)=>a.start-b.start),dn=list.filter(e=>e.done),td=list.filter(e=>!e.done);
+ const sum=document.createElement("p");sum.style.fontWeight="700";
+ sum.textContent=list.length?`完了 ${dn.length}／${list.length}件（${Math.round(dn.length/list.length*100)}%）`:"この日の予定はありません。";
+ box.appendChild(sum);
+ for(const [label,arr] of [["できたこと",dn],["未完了",td]]){
+  if(!arr.length)continue;
+  const h=document.createElement("h3");h.textContent=`${label}（${arr.length}件）`;box.appendChild(h);
+  for(const e of arr){
+   const d=document.createElement("div");d.className="rcard";d.style.setProperty("--cc",cat(e.cat).color);
+   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${esc(cat(e.cat).name)}</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
+   const ps=await getPhotos(e.id);
+   if(ps.length){const w=document.createElement("div");w.className="rph";
+    ps.forEach(p=>{const u=URL.createObjectURL(p.blob);rUrls.push(u);const i=document.createElement("img");i.src=u;i.alt="添付写真";i.onclick=()=>{$("vimg").src=u;$("vw").showModal()};w.appendChild(i)});d.appendChild(w)}
+   box.appendChild(d);
+  }
+ }
+ $("rdlg").showModal();
 };
 
 /* ---- nav ---- */
