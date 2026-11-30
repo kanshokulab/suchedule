@@ -23,8 +23,7 @@ header .today{font-size:15px;min-width:56px;height:44px;border:1px solid #fff8;b
 .hr span{position:absolute;top:2px;width:42px}
 #tl .hit{position:absolute;left:52px;right:0;top:0;bottom:0}
 .ev{position:absolute;border-radius:10px;border-left:6px solid;padding:4px 8px;overflow:hidden;font-size:16px;line-height:1.25;box-shadow:0 0 0 1px var(--bg)}
-.ev.co{background:var(--co);border-color:var(--coB)}
-.ev.pe{background:var(--pe);border-color:var(--peB)}
+.ev{background:color-mix(in srgb,var(--cc) 22%,var(--bg));border-color:var(--cc)}
 .ev b{display:block}.ev small{color:var(--sub);font-size:13px}
 .ev.done{opacity:.55}.ev.done b{text-decoration:line-through}
 .ev.ov{outline:2px dashed var(--ng);outline-offset:-2px}
@@ -41,6 +40,13 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
 .btns button{flex:1;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700}
 .btns .save{background:var(--head);color:#fff;border-color:var(--head);flex:2}
 .btns .del{color:var(--ng);border-color:var(--ng)}
+.btn2{width:100%;min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:600}
+.crow{border:1.5px solid var(--line);border-radius:14px;padding:10px;margin:10px 0}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sw button{width:46px;height:46px;border-radius:23px;border:3px solid transparent;color:#fff;font-size:22px;font-weight:700}
+.sw button.on{border-color:var(--ink)}
+.btn2.cdel{color:var(--ng);border-color:var(--ng);min-height:44px}
+#clist{max-height:60vh;overflow:auto}
 #err{color:var(--ng);min-height:1.4em;margin:6px 0 0;font-size:15px}
 #empty{padding:6px 14px;color:var(--sub)}
 </style>
@@ -66,7 +72,7 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
       <div><label for="e">終了</label><input type="time" id="e" step="300"></div>
     </div>
     <label for="c">カテゴリー</label>
-    <select id="c"><option value="pe">個人</option><option value="co">会社</option></select>
+    <div class="row"><div style="flex:3"><select id="c"></select></div><div style="flex:2"><button type="button" id="cm" class="btn2">追加・色</button></div></div>
     <label for="m">メモ</label>
     <textarea id="m" rows="3"></textarea>
     <p id="err" role="alert"></p>
@@ -76,6 +82,12 @@ input[type=text],input[type=time],select,textarea{width:100%;min-height:52px;fon
       <button type="button" class="save" id="save">保存</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="cdlg">
+  <b style="font-size:19px">カテゴリーの追加・色</b>
+  <div id="clist"></div>
+  <div class="btns"><button type="button" id="cadd">＋追加</button><button type="button" class="save" id="cdone">完了</button></div>
 </dialog>
 
 <script>
@@ -96,6 +108,30 @@ const wrap=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()
 const load=async()=>{events=await wrap(tx("readonly").index("date").getAll(day))};
 const put=ev=>wrap(tx("readwrite").put(ev));
 const rm=id=>wrap(tx("readwrite").delete(id));
+
+/* ---- categories ---- */
+const PAL=["#2f7a45","#2a5d9f","#7b3fb0","#c2410c","#b3261e","#a16207","#0e7490","#be185d","#475569"];
+let cats;try{cats=JSON.parse(localStorage.getItem("cats"))}catch(_){}
+if(!Array.isArray(cats)||!cats.length)cats=[{id:"pe",name:"個人",color:"#2f7a45"},{id:"co",name:"会社",color:"#2a5d9f"}];
+const saveCats=()=>{try{localStorage.setItem("cats",JSON.stringify(cats))}catch(_){}};
+const cat=id=>cats.find(c=>c.id===id)||cats[0];
+function fillCats(sel){$("c").innerHTML=cats.map(c=>`<option value="${c.id}">● ${esc(c.name)}</option>`).join("");$("c").value=cat(sel).id}
+function renderCats(){
+ const box=$("clist");box.innerHTML="";
+ cats.forEach(c=>{
+  const d=document.createElement("div");d.className="crow";
+  d.innerHTML=`<input type="text" maxlength="12" value="${esc(c.name)}" aria-label="カテゴリー名"><div class="sw">${PAL.map(p=>`<button type="button" style="background:${p}" class="${p==c.color?"on":""}" data-c="${p}" aria-label="色を選ぶ">${p==c.color?"✓":""}</button>`).join("")}</div><button type="button" class="btn2 cdel">このカテゴリーを削除</button>`;
+  d.querySelector("input").oninput=e=>{c.name=e.target.value;saveCats()};
+  d.querySelectorAll(".sw button").forEach(b=>b.onclick=()=>{c.color=b.dataset.c;saveCats();renderCats()});
+  d.querySelector(".cdel").onclick=()=>{
+   if(cats.length<2)return alert("カテゴリーは最低1つ必要です。");
+   if(!confirm(`「${c.name}」を削除します。この予定は先頭のカテゴリーの色で表示されます。よろしいですか？`))return;
+   cats=cats.filter(x=>x!==c);saveCats();renderCats()};
+  box.appendChild(d)});
+}
+$("cm").onclick=()=>{renderCats();$("cdlg").showModal()};
+$("cadd").onclick=()=>{cats.push({id:"c"+Date.now(),name:"新しい分類",color:PAL[cats.length%PAL.length]});saveCats();renderCats();$("clist").scrollTop=1e5};
+$("cdone").onclick=()=>{cats.forEach(c=>c.name=c.name.trim()||"無題");saveCats();fillCats($("c").value);$("cdlg").close();render()};
 
 /* ---- layout (overlap lanes) ---- */
 function lanes(list){
@@ -120,9 +156,9 @@ function render(){
  hit.onclick=e=>{const y=e.clientY-hit.getBoundingClientRect().top;const m=Math.min(23*60,Math.floor(y/H)*60);openDlg(null,m)};
  for(const x of lanes(events)){
   const e=x.e,el=document.createElement("div"),w=100/x.n;
-  el.className=`ev ${e.cat}${e.done?" done":""}${x.ov?" ov":""}`;
+  el.className=`ev${e.done?" done":""}${x.ov?" ov":""}`;
   el.style.cssText=`top:${e.start/60*H}px;height:${Math.max((e.end-e.start)/60*H,30)}px;left:calc(52px + (100% - 52px)*${x.lane/x.n});width:calc((100% - 52px)*${1/x.n} - 2px)`;
-  el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${e.cat=="co"?"会社":"個人"}</small>`;
+  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${esc(cat(e.cat).name)}</small>`;
   el.onclick=ev=>{ev.stopPropagation();openDlg(e)};
   const c=document.createElement("button");c.className="chk";c.textContent=e.done?"☑":"☐";c.setAttribute("aria-label","完了を切り替え");
   c.onclick=async ev=>{ev.stopPropagation();e.done=!e.done;await put(e);await load();render()};
@@ -141,7 +177,7 @@ function openDlg(ev,startMin){
  editing=ev;dirty=false;$("err").textContent="";
  const s=ev?ev.start:(startMin??Math.min(23*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/30)*30));
  $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));
- $("c").value=ev?ev.cat:"pe";$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
+ fillCats(ev?ev.cat:"pe");$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
  dlg.showModal();if(!ev)$("t").focus();
 }
 dlg.addEventListener("input",()=>dirty=true);
