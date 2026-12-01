@@ -34,7 +34,7 @@ header .today{font-size:15px;min-width:56px;height:44px;border:1px solid #fff8;b
 dialog{max-height:92vh;overflow:auto;border:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin:auto 0 0;left:50%;transform:translateX(-50%);position:fixed;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
 label{display:block;margin:12px 0 4px;font-weight:600;font-size:15px}
-input[type=text],input[type=date],select,textarea{width:100%;min-height:52px;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input[type=text],input[type=date],input[type=password],select,textarea{width:100%;min-height:52px;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 .row{display:flex;gap:10px}.row>div{flex:1}
 .btns{display:flex;gap:10px;margin-top:18px}
 .btns button{flex:1;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700}
@@ -127,6 +127,17 @@ input[type=text],input[type=date],select,textarea{width:100%;min-height:52px;fon
   <p style="font-size:15px;line-height:1.6">・予定と写真は、<b>このスマホのこのブラウザの中だけ</b>に保存されます。外には送られません。<br>・ブラウザのデータを消したり、端末を変えたりすると、予定は消えます。<br>・バックアップのファイルを保存しておけば、あとから戻せます。<br>・復元すると、今のデータはバックアップの内容に<b>置き換わります</b>。</p>
   <p style="font-size:15px">予定を<b>長押し</b>すると、「2026年12月1日15時30分　予定名」の形でコピーできます。</p>
   <p id="last" style="font-weight:700"></p>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <b>別の端末と同期</b>
+  <p id="sst" style="font-size:15px;line-height:1.5"></p>
+  <div id="lg">
+    <input type="text" id="em" inputmode="email" autocomplete="username" placeholder="メールアドレス" style="margin-bottom:8px">
+    <input type="password" id="pw" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-bottom:8px">
+    <div class="btns" style="margin-top:0"><button type="button" id="li">ログイン</button><button type="button" id="su">新規登録</button></div>
+  </div>
+  <div id="lo" style="display:none"><button type="button" class="btn2" id="sn">今すぐ同期</button><button type="button" class="btn2" id="lx" style="margin-top:10px">ログアウト</button></div>
+  <p style="font-size:14px;color:var(--sub)">同期するのは予定とカテゴリーだけです。写真は同期されません。</p>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
   <button type="button" class="btn2" id="bk">バックアップを保存</button>
   <button type="button" class="btn2" id="rs" style="margin-top:10px">バックアップから復元</button>
   <input type="file" id="rfile" accept=".json,application/json" hidden>
@@ -178,7 +189,7 @@ const rm=id=>wrap(tx("readwrite").delete(id));
 const PAL=["#2f7a45","#2a5d9f","#7b3fb0","#c2410c","#b3261e","#a16207","#0e7490","#be185d","#475569"];
 let cats;try{cats=JSON.parse(localStorage.getItem("cats"))}catch(_){}
 if(!Array.isArray(cats)||!cats.length)cats=[{id:"pe",name:"個人",color:"#2f7a45"},{id:"co",name:"会社",color:"#2a5d9f"}];
-const saveCats=()=>{try{localStorage.setItem("cats",JSON.stringify(cats))}catch(_){}};
+const saveCats=()=>{try{localStorage.setItem("cats",JSON.stringify(cats));localStorage.setItem("catsAt",Date.now());schedSync()}catch(_){}};
 const cat=id=>cats.find(c=>c.id===id)||cats[0];
 function fillCats(sel){$("c").innerHTML=cats.map(c=>`<option value="${c.id}">● ${esc(c.name)}</option>`).join("");$("c").value=cat(sel).id}
 function renderCats(){
@@ -248,7 +259,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v10）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v11）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -268,7 +279,7 @@ function render(){
   el.onpointerup=el.onpointercancel=el.onpointerleave=stop;
   el.onclick=ev=>{ev.stopPropagation();if(el._lp){el._lp=false;return}openDlg(e._ev)};
   const c=document.createElement("button");c.className="chk";c.textContent=e.done?"☑":"☐";c.setAttribute("aria-label","完了を切り替え");
-  c.onclick=async ev=>{ev.stopPropagation();if(el._lp){el._lp=false;return}const o=e._ev;o.done=!o.done;await put(o);await load();render();};
+  c.onclick=async ev=>{ev.stopPropagation();if(el._lp){el._lp=false;return}const o=e._ev;o.done=!o.done;o.updatedAt=Date.now();await put(o);await load();render();schedSync();};
   el.appendChild(c);tl.appendChild(el);
  }
  drawNow();
@@ -333,17 +344,17 @@ $("save").onclick=async()=>{
  await put(ev);
  for(const p of ph)if(p.isNew)await wrap(ptx("readwrite").put({id:p.id,ev:ev.id,blob:p.blob}));
  for(const id of phDel)await wrap(ptx("readwrite").delete(id));
- dirty=false;dlg.close();await load();render();
+ dirty=false;dlg.close();await load();render();schedSync();
 };
 $("del").onclick=async()=>{if(!confirm(`「${editing.title}」を削除します。元に戻せません。よろしいですか？`))return;
  for(const p of await getPhotos(editing.id))await wrap(ptx("readwrite").delete(p.id));
- await rm(editing.id);dirty=false;dlg.close();await load();render();};
+ await rm(editing.id);addDel(editing.id);dirty=false;dlg.close();await load();render();};
 
 /* ---- backup ---- */
 const say=m=>$("mmsg").textContent=m;
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 function lastLine(){let d=null;try{d=localStorage.getItem("lastBackup")}catch(_){}$("last").textContent=d?"最後のバックアップ："+d:"まだバックアップを保存していません。"}
-$("menu").onclick=()=>{say("");lastLine();$("mdlg").showModal()};
+$("menu").onclick=()=>{say("");lastLine();sui();$("mdlg").showModal()};
 $("mclose").onclick=()=>$("mdlg").close();
 $("bk").onclick=async()=>{
  try{
@@ -371,10 +382,10 @@ $("rfile").onchange=async e=>{
   const photos=[];for(const p of d.photos||[])photos.push({id:p.id,ev:p.ev,blob:await (await fetch(p.data)).blob()});
   const t=db.transaction(["events","photos"],"readwrite");
   t.objectStore("events").clear();t.objectStore("photos").clear();
-  d.events.forEach(x=>t.objectStore("events").put(x));photos.forEach(x=>t.objectStore("photos").put(x));
+  d.events.forEach(x=>{x.updatedAt=Date.now();t.objectStore("events").put(x)});photos.forEach(x=>t.objectStore("photos").put(x));
   await new Promise((res,rej)=>{t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error)});
   if(Array.isArray(d.cats)&&d.cats.length){cats=d.cats;saveCats()}
-  await load();render();say("復元しました。");
+  await load();render();schedSync();say("復元しました。");
  }catch(err){say("復元に失敗しました。今のデータは変わっていません："+err)}
 };
 
@@ -404,6 +415,84 @@ $("rv").onclick=async()=>{
  $("rdlg").showModal();
 };
 
+/* ---- cloud sync (Firebase REST) ---- */
+const FB_KEY="AIzaSyDFw7ZDyhzBMjEUeHGKIj-eFIEGk64TGjE",FB_PID="schedule-39209";
+const FSB=`https://firestore.googleapis.com/v1/projects/${FB_PID}/databases/(default)/documents`;
+let sess=null,idTok="",idExp=0,syncing=false,st=0;
+try{sess=JSON.parse(localStorage.getItem("fbs"))}catch(_){}
+const saveSess=()=>{try{sess?localStorage.setItem("fbs",JSON.stringify(sess)):localStorage.removeItem("fbs")}catch(_){}};
+const sstat=m=>{$("sst").textContent=m};
+const ERR={EMAIL_EXISTS:"このメールアドレスは登録済みです。「ログイン」を押してください。",INVALID_LOGIN_CREDENTIALS:"メールアドレスかパスワードが違います。",INVALID_PASSWORD:"メールアドレスかパスワードが違います。",EMAIL_NOT_FOUND:"メールアドレスかパスワードが違います。",WEAK_PASSWORD:"パスワードは6文字以上にしてください。",INVALID_EMAIL:"メールアドレスの形式が正しくありません。",OPERATION_NOT_ALLOWED:"Firebaseで「メール/パスワード」のログインが有効になっていません。",CONFIGURATION_NOT_FOUND:"Firebaseで「Authentication」の「始める」がまだ済んでいません。",TOO_MANY_ATTEMPTS_TRY_LATER:"試行が多すぎます。しばらく待ってください。",PERMISSION_DENIED:"データベースのルールで拒否されました。ルールの設定を確認してください。",NOT_FOUND:"Firestoreのデータベースが作られていません。",NOLOGIN:"ログインしてください。"};
+const jerr=m=>{m=String(m);if(/Failed to fetch|NetworkError|Load failed/.test(m))return"通信できませんでした（オフラインの可能性があります）。";return ERR[m.split(/[ :]/)[0]]||"エラー："+m};
+function sui(){
+ $("lg").style.display=sess?"none":"";$("lo").style.display=sess?"":"none";
+ let l="";try{l=localStorage.getItem("lastSync")||""}catch(_){}
+ sstat(sess?`ログイン中：${sess.email}`+(l?`（最後の同期：${l}）`:""):"未ログインです。ログインすると、別の端末と予定を自動で合わせられます。");
+}
+async function authCall(kind,email,pw){
+ const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${kind}?key=${FB_KEY}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
+ const d=await r.json();if(!r.ok)throw new Error(d.error?.message||r.status);
+ sess={uid:d.localId,email:d.email,refresh:d.refreshToken};idTok=d.idToken;idExp=Date.now()+(+d.expiresIn-60)*1000;saveSess();
+}
+async function token(){
+ if(!sess)throw new Error("NOLOGIN");
+ if(idTok&&Date.now()<idExp)return idTok;
+ const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(sess.refresh)});
+ const d=await r.json();if(!r.ok)throw new Error(d.error?.message||"TOKEN");
+ idTok=d.id_token;idExp=Date.now()+(+d.expires_in-60)*1000;sess.refresh=d.refresh_token;saveSess();return idTok;
+}
+async function fsx(path,opt={}){
+ const t=await token();
+ const r=await fetch(FSB+path,{...opt,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"}});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.status||r.status);return d;
+}
+async function listDocs(col){let out=[],pt="";do{const d=await fsx(`/users/${sess.uid}/${col}?pageSize=300`+(pt?"&pageToken="+encodeURIComponent(pt):""));(d.documents||[]).forEach(x=>out.push(x));pt=d.nextPageToken||""}while(pt);return out}
+const fval=x=>({id:x.name.split("/").pop(),u:+(x.fields?.u?.integerValue||0),del:!!x.fields?.del?.booleanValue,json:x.fields?.json?.stringValue||"{}"});
+const mkdoc=(col,id,u,del,json)=>({update:{name:`projects/${FB_PID}/databases/(default)/documents/users/${sess.uid}/${col}/${id}`,fields:{u:{integerValue:String(u)},del:{booleanValue:del},json:{stringValue:json}}}});
+const getDels=()=>{try{return JSON.parse(localStorage.getItem("dels")||"{}")}catch(_){return{}}};
+function addDel(id){const d=getDels();d[id]=Date.now();try{localStorage.setItem("dels",JSON.stringify(d))}catch(_){}schedSync()}
+function schedSync(){clearTimeout(st);if(sess)st=setTimeout(()=>syncNow(),2500)}
+async function syncNow(manual){
+ if(!sess||syncing)return;syncing=true;if(manual)sstat("同期中…");
+ try{
+  const rem=new Map((await listDocs("events")).map(fval).map(x=>[x.id,x]));
+  const loc=(await wrap(tx("readonly").getAll())).map(norm);
+  for(const e of loc)if(!e.updatedAt){e.updatedAt=Date.now();await put(e)}
+  const lmap=new Map(loc.map(e=>[e.id,e])),dels=getDels(),writes=[];let changed=false;
+  for(const [id,t] of Object.entries(dels)){const x=rem.get(id);
+   if(x&&x.u>=t&&!lmap.has(id)){delete dels[id]}
+   else if(!x||x.u<t){writes.push(mkdoc("events",id,t,true,"{}"));rem.set(id,{id,u:t,del:true,json:"{}"})}}
+  const pushL=e=>writes.push(mkdoc("events",e.id,e.updatedAt,false,JSON.stringify(e)));
+  for(const x of rem.values()){const l=lmap.get(x.id);
+   if(x.del){
+    if(l&&l.updatedAt>x.u)pushL(l);
+    else if(l){for(const p of await getPhotos(l.id))await wrap(ptx("readwrite").delete(p.id));await rm(l.id);changed=true}
+   }else if(!l||x.u>l.updatedAt){const ev=norm(JSON.parse(x.json));ev.updatedAt=x.u;await put(ev);changed=true}
+   else if(l.updatedAt>x.u)pushL(l);
+  }
+  for(const l of loc)if(!rem.has(l.id))pushL(l);
+  const cr=(await listDocs("meta")).map(fval).find(x=>x.id==="cats");
+  let la=0;try{la=+localStorage.getItem("catsAt")||0}catch(_){}
+  if(cr&&cr.u>la){try{cats=JSON.parse(cr.json);localStorage.setItem("cats",JSON.stringify(cats));localStorage.setItem("catsAt",cr.u);changed=true}catch(_){}}
+  else if(!cr||la>cr.u){la=la||Date.now();try{localStorage.setItem("catsAt",la)}catch(_){}writes.push(mkdoc("meta","cats",la,false,JSON.stringify(cats)))}
+  for(let i=0;i<writes.length;i+=200)await fsx(":batchWrite",{method:"POST",body:JSON.stringify({writes:writes.slice(i,i+200)})});
+  try{const keep=getDels();for(const k of Object.keys(keep))if(!dels[k]||writes.some(w=>w.update.name.endsWith("/events/"+k)))delete keep[k];localStorage.setItem("dels",JSON.stringify(keep))}catch(_){}
+  const n=new Date();try{localStorage.setItem("lastSync",`${n.getMonth()+1}/${n.getDate()} ${hm(n.getHours()*60+n.getMinutes())}`)}catch(_){}
+  if(changed||manual){await load();render()}
+  sui();
+ }catch(e){sstat(jerr(e.message))}finally{syncing=false}
+}
+async function doAuth(kind){
+ const em=$("em").value.trim(),pw=$("pw").value;
+ if(!em||!pw)return sstat("メールアドレスとパスワードを入力してください。");
+ sstat("通信中…");
+ try{await authCall(kind,em,pw);$("pw").value="";sui();await syncNow(true)}catch(e){sstat(jerr(e.message))}
+}
+$("li").onclick=()=>doAuth("signInWithPassword");$("su").onclick=()=>doAuth("signUp");
+$("sn").onclick=()=>syncNow(true);
+$("lx").onclick=()=>{if(!confirm("ログアウトします。この端末のデータは消えません。"))return;sess=null;idTok="";saveSess();sui()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)syncNow()});
+
 /* ---- nav ---- */
 const go=async d=>{day=d;await load();render();scrollTo(0,0)};
 const mshift=n=>{const[y,m]=mon.split("-").map(Number);mon=ymd(new Date(y,m-1+n,1)).slice(0,7);render()};
@@ -414,7 +503,7 @@ $("dateBtn").onclick=()=>{if(tab!=="day")return;$("picker").value=day;$("picker"
 $("picker").onchange=e=>e.target.value&&go(e.target.value);
 $("fab").onclick=()=>openDlg(null);
 
-(async()=>{await open();await load();render();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
+(async()=>{await open();await load();render();if(sess)syncNow();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
  if("serviceWorker"in navigator){if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());navigator.serviceWorker.register("sw.js").catch(()=>{})}
  navigator.storage?.persist?.();})().catch(e=>{$('dayinfo').textContent='起動に失敗しました：'+e});
 </script>
