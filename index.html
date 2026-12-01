@@ -71,9 +71,17 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
 .mh{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:var(--sub);font-size:14px;padding:6px 4px}
 .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 4px 150px}
 .mc{min-height:96px;border:1px solid var(--line);border-radius:6px;padding:2px;overflow:hidden;font-size:13px}
-.mc b{display:block;font-size:15px}.mc.out{opacity:.45}.mc.today b{color:var(--now)}.mc.sel{outline:2px solid var(--head)}
+.mc b{display:block;font-size:15px}.mc.out{opacity:.45}.mc.today b{text-decoration:underline;text-decoration-color:var(--now);text-decoration-thickness:3px;text-underline-offset:3px}.mc.sel{outline:2px solid var(--head)}
 .mc i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--cc);background:color-mix(in srgb,var(--cc) 22%,var(--bg));padding:0 3px;margin-top:2px;border-radius:3px;font-size:13px}
 .mc i.dn{text-decoration:line-through;opacity:.6}.mc small{color:var(--sub)}
+:root{--sat:#1d5fd1;--sun:#c62828;--veil:rgba(246,245,241,.84)}
+@media(prefers-color-scheme:dark){:root{--sat:#7aa8ff;--sun:#ff8a80;--veil:rgba(20,25,23,.84)}}
+.mc.sat b{color:var(--sat)}.mc.sun b{color:var(--sun)}
+.mc b .rk{font-size:11px;font-weight:400;color:var(--sub);margin-left:3px}
+.mc i.hd{--cc:var(--sun);color:var(--sun);font-weight:700}
+.mh span:first-child{color:var(--sun)}.mh span:last-child{color:var(--sat)}
+html.hasbg{background:linear-gradient(var(--veil),var(--veil)),var(--bgimg) center/cover fixed}
+html.hasbg body{background:transparent}
 #err{color:var(--ng);min-height:1.4em;margin:6px 0 0;font-size:15px}
 #empty{padding:6px 14px;color:var(--sub)}
 </style>
@@ -105,7 +113,7 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
     <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="cal" style="width:26px;height:26px"> カレンダーにも表示する</label>
     <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="chk" style="width:26px;height:26px"> 完了チェックを使う</label>
     <label for="col">24時間の画面での列</label>
-    <select id="col"><option value="0">左の列</option><option value="1">右の列</option></select>
+    <select id="col"><option value="0">左の列（予定）</option><option value="1">右の列（実働）</option></select>
     <div class="row">
       <div><label for="sd">開始日</label><input type="date" id="sd"></div>
       <div id="stw"><label for="s">開始時刻</label><input type="text" id="s" inputmode="numeric" placeholder="1530" autocomplete="off"></div>
@@ -146,6 +154,12 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
   </div>
   <div id="lo" style="display:none"><button type="button" class="btn2" id="sn">今すぐ同期</button><button type="button" class="btn2" id="lx" style="margin-top:10px">ログアウト</button></div>
   <p style="font-size:14px;color:var(--sub)">同期するのは予定とカテゴリーだけです。写真は同期されません。</p>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <b>背景画像</b>
+  <p style="font-size:14px;color:var(--sub)">スマホの中の画像を選べます（この端末だけに保存され、同期はされません）。</p>
+  <button type="button" class="btn2" id="bgb">背景画像を選ぶ</button>
+  <button type="button" class="btn2" id="bgx" style="margin-top:10px">背景を元に戻す</button>
+  <input type="file" id="bgf" accept="image/*" hidden>
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
   <button type="button" class="btn2" id="bk">バックアップを保存</button>
   <button type="button" class="btn2" id="rs" style="margin-top:10px">バックアップから復元</button>
@@ -254,9 +268,9 @@ function renderMonth(){
  const g=document.createElement("div");g.className="mg";
  for(let i=0;i<rows*7;i++){
   const d=new Date(y,m-1,1-off+i),k=ymd(d),c=document.createElement("div");
-  c.className="mc"+(d.getMonth()!==m-1?" out":"")+(k===today?" today":"")+(k===day?" sel":"");
+  c.className="mc"+(d.getMonth()!==m-1?" out":"")+(k===today?" today":"")+(k===day?" sel":"")+(d.getDay()===6?" sat":"")+((d.getDay()===0||hol(k))?" sun":"");
   const L=allEv.filter(e=>e.cal!==false&&e.sd<=k&&k<=e.ed).sort((a,b)=>(b.allday-a.allday)||a.start-b.start);
-  c.innerHTML=`<b>${d.getDate()}</b>`+L.slice(0,3).map(e=>`<i class="${e.done&&e.chk!==false?"dn":""}" style="--cc:${cat(e.cat).color}">${esc(e.title)}</i>`).join("")+(L.length>3?`<small>+${L.length-3}件</small>`:"");
+  const hn=hol(k),mx=hn?2:3;c.innerHTML=`<b>${d.getDate()}<span class="rk">${rokuyo(k)}</span></b>`+(hn?`<i class="hd">${hn}</i>`:"")+L.slice(0,mx).map(e=>`<i class="${e.done&&e.chk!==false?"dn":""}" style="--cc:${cat(e.cat).color}">${esc(e.title)}</i>`).join("")+(L.length>mx?`<small>+${L.length-mx}件</small>`:"");
   c.onclick=()=>{day=k;setTab("day")};g.appendChild(c)}
  box.appendChild(g);
 }
@@ -267,8 +281,8 @@ function render(){
  if(!dm){renderMonth();return}
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
- const cs=events.filter(e=>e.chk!==false),done=cs.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v14）";
+ const cs=events.filter(e=>e.chk!==false),done=cs.filter(e=>e.done).length,hn=hol(day),rk=rokuyo(day);
+ $("dayinfo").textContent=(hn?hn+"　":"")+(rk?rk+"　":"")+(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v15）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<25;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const vd=document.createElement("div");vd.className="vdiv";vd.style.left="calc(52px + (100% - 52px)/2)";tl.appendChild(vd);
@@ -284,7 +298,7 @@ function render(){
   const e=x.e,el=document.createElement("div");
   el.className=`ev${e.done&&e.chk!==false?" done":""}${e.nx?" nx":""}`;
   el.style.cssText=`top:${e.start/60*H}px;height:${Math.max((e.end-e.start)/60*H,30)}px;left:calc(52px + (100% - 52px)*${x.c/2} + ${x.lane*16}px);width:calc((100% - 52px)/2 - ${x.lane*16}px - 3px);z-index:${x.lane+2}`;
-  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${esc(cat(e.cat).name)}${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
+  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${e.col?"実働":"予定"}（${esc(cat(e.cat).name)}）${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
   let sx=0,sy=0;const stop=()=>clearTimeout(el._t);
   el.oncontextmenu=ev=>ev.preventDefault();
   el.onpointerdown=ev=>{el._lp=false;sx=ev.clientX;sy=ev.clientY;stop();el._t=setTimeout(()=>{el._lp=true;copyEvent(e._ev)},500)};
@@ -333,7 +347,7 @@ const dlg=$("dlg");
 function openDlg(ev,startMin){
  editing=ev;dirty=false;$("err").textContent="";
  const s=ev?ev.start:(startMin??Math.min(23*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/30)*30));
- $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("cal").checked=ev?ev.cal!==false:tab==="month";$("chk").checked=ev?ev.chk!==false:true;$("col").value=String(ev?(ev.col||0):lastCol);$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
+ $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("cal").checked=ev?ev.cal!==false:tab==="month";$("chk").checked=ev?ev.chk!==false:false;$("col").value=String(ev?(ev.col||0):lastCol);$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
  fillCats(ev?ev.cat:"pe");$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
  curId=ev?ev.id:crypto.randomUUID();ph=[];phDel=[];renderPh();
  dlg.showModal();if(!ev)$("t").focus();
@@ -418,7 +432,7 @@ $("rv").onclick=async()=>{
   const h=document.createElement("h3");h.textContent=`${label}（${arr.length}件）`;box.appendChild(h);
   for(const e of arr){
    const d=document.createElement("div");d.className="rcard";d.style.setProperty("--cc",cat(e.cat).color);
-   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${esc(cat(e.cat).name)}</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
+   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${e.col?"実働":"予定"}（${esc(cat(e.cat).name)}）</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
    const ps=await getPhotos(e.id);
    if(ps.length){const w=document.createElement("div");w.className="rph";
     ps.forEach(p=>{const u=URL.createObjectURL(p.blob);rUrls.push(u);const i=document.createElement("img");i.src=u;i.alt="添付写真";i.onclick=()=>{$("vimg").src=u;$("vw").showModal()};w.appendChild(i)});d.appendChild(w)}
@@ -506,6 +520,54 @@ $("sn").onclick=()=>syncNow(true);
 $("lx").onclick=()=>{if(!confirm("ログアウトします。この端末のデータは消えません。"))return;sess=null;idTok="";saveSess();sui()};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&sess)syncNow()});
 
+/* ---- holidays / rokuyo ---- */
+const LUN={s:10933,l:"1011001001011011100100101011101010010101101101001010101101010101010101101100101010101101100100101110110010010110111001001010111010100101011011010010101011101001010101101010101010101011010101001011101010100101101101010010101110101001010111010100101011011010010101011010101010101011010101010101011010101001011011010100101011101010010101110101001001110110100100110110110010011010110101010101010110101010010110110",n:"bc123456789abc1234456789abc123456789abc123456789abc1223456789abc123456789abc1234567789abc123456789abc123456789abc1234556789abc123456789abc123456789abc1233456789abc123456789abc1234567899abc123456789abc123456789abc1234556789abc123456789abc123456789abc1234456789abc123456789abc123456789abc1223456789abc123456789abc1234566789abc123456789abc123456789abc1234556789abc123456789abc123456789abc1233456789abc123456789ab"};
+const RK=["大安","赤口","先勝","友引","先負","仏滅"];let lunTab=null;
+function rokuyo(k){
+ if(!lunTab){lunTab=[];let d=LUN.s;for(let i=0;i<LUN.l.length;i++){lunTab.push([d,parseInt(LUN.n[i],16)]);d+=29+ +LUN.l[i]}lunTab.push([d,0])}
+ const t=Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10))/864e5;
+ if(t<lunTab[0][0]||t>=lunTab[lunTab.length-1][0])return"";
+ let lo=0,hi=lunTab.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(lunTab[m][0]<=t)lo=m;else hi=m}
+ return RK[(lunTab[lo][1]+(t-lunTab[lo][0])+1)%6];
+}
+const HC={};
+function hol(k){
+ const y=+k.slice(0,4);
+ if(!HC[y]){
+  const H={},A=(m,d,n)=>{H[ymd(new Date(y,m-1,d))]=n},nth=(m,n,w)=>1+((w-new Date(y,m-1,1).getDay()+7)%7)+7*(n-1),ed=y-1980,sub=Math.floor(ed/4);
+  A(1,1,"元日");A(1,nth(1,2,1),"成人の日");A(2,11,"建国記念の日");
+  if(y>=2020)A(2,23,"天皇誕生日");else if(y>=1989)A(12,23,"天皇誕生日");
+  A(3,Math.floor(20.8431+.242194*ed-sub),"春分の日");
+  A(4,29,y>=2007?"昭和の日":"みどりの日");A(5,3,"憲法記念日");A(5,4,y>=2007?"みどりの日":"国民の休日");A(5,5,"こどもの日");
+  if(y===2019){A(5,1,"天皇の即位の日");A(10,22,"即位礼正殿の儀")}
+  if(y===2020)A(7,23,"海の日");else if(y===2021)A(7,22,"海の日");else if(y>=2003)A(7,nth(7,3,1),"海の日");
+  if(y===2020)A(8,10,"山の日");else if(y===2021)A(8,8,"山の日");else if(y>=2016)A(8,11,"山の日");
+  A(9,nth(9,3,1),"敬老の日");A(9,Math.floor(23.2488+.242194*ed-sub),"秋分の日");
+  if(y===2020)A(7,24,"スポーツの日");else if(y===2021)A(7,23,"スポーツの日");else A(10,nth(10,2,1),y>=2020?"スポーツの日":"体育の日");
+  A(11,3,"文化の日");A(11,23,"勤労感謝の日");
+  const day=n=>new Date(y,n[0]-1,n[1]);
+  for(let m=1;m<=12;m++)for(let d=1;d<=31;d++){const t=new Date(y,m-1,d);if(t.getMonth()!==m-1)continue;const q=ymd(t);
+   if(!H[q]&&t.getDay()!==0&&H[ymd(new Date(y,m-1,d-1))]&&H[ymd(new Date(y,m-1,d+1))])H[q]="国民の休日"}
+  Object.keys(H).sort().forEach(q=>{const t=new Date(q+"T00:00");if(t.getDay()===0){let u=new Date(t);do{u.setDate(u.getDate()+1)}while(H[ymd(u)]);H[ymd(u)]="振替休日"}});
+  HC[y]=H;
+ }
+ return HC[y][k]||"";
+}
+
+/* ---- background image ---- */
+let bgUrl="";
+async function applyBg(){
+ try{const r=await wrap(ptx("readonly").get("bg"));const h=document.documentElement;
+  if(bgUrl)URL.revokeObjectURL(bgUrl);
+  if(r&&r.blob){bgUrl=URL.createObjectURL(r.blob);h.style.setProperty("--bgimg",`url(${bgUrl})`);h.classList.add("hasbg")}else{bgUrl="";h.classList.remove("hasbg")}}catch(_){}
+}
+$("bgb").onclick=()=>$("bgf").click();
+$("bgf").onchange=async e=>{
+ const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{const b=await shrink(f);await wrap(ptx("readwrite").put({id:"bg",ev:"__bg",blob:b}));await applyBg();say("背景画像を設定しました。")}catch(err){say("設定できませんでした："+err)}
+};
+$("bgx").onclick=async()=>{try{await wrap(ptx("readwrite").delete("bg"));await applyBg();say("背景を元に戻しました。")}catch(err){say("失敗しました："+err)}};
+
 /* ---- swipe ---- */
 let tsx=0,tsy=0,tAt=null,tOK=false;
 const atTop=()=>window.scrollY<=2,atBot=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2;
@@ -528,7 +590,7 @@ $("dateBtn").onclick=()=>{if(tab!=="day")return;$("picker").value=day;$("picker"
 $("picker").onchange=e=>e.target.value&&go(e.target.value);
 $("fab").onclick=()=>openDlg(null);
 
-(async()=>{await open();await load();render();if(sess)syncNow();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
+(async()=>{await open();applyBg();await load();render();if(sess)syncNow();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
  if("serviceWorker"in navigator){if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());navigator.serviceWorker.register("sw.js").catch(()=>{})}
  navigator.storage?.persist?.();})().catch(e=>{$('dayinfo').textContent='起動に失敗しました：'+e});
 </script>
