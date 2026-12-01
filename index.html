@@ -259,7 +259,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v11）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v12）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -475,7 +475,7 @@ async function syncNow(manual){
   let la=0;try{la=+localStorage.getItem("catsAt")||0}catch(_){}
   if(cr&&cr.u>la){try{cats=JSON.parse(cr.json);localStorage.setItem("cats",JSON.stringify(cats));localStorage.setItem("catsAt",cr.u);changed=true}catch(_){}}
   else if(!cr||la>cr.u){la=la||Date.now();try{localStorage.setItem("catsAt",la)}catch(_){}writes.push(mkdoc("meta","cats",la,false,JSON.stringify(cats)))}
-  for(let i=0;i<writes.length;i+=200)await fsx(":batchWrite",{method:"POST",body:JSON.stringify({writes:writes.slice(i,i+200)})});
+  for(let i=0;i<writes.length;i+=200)await fsx(":commit",{method:"POST",body:JSON.stringify({writes:writes.slice(i,i+200)})});
   try{const keep=getDels();for(const k of Object.keys(keep))if(!dels[k]||writes.some(w=>w.update.name.endsWith("/events/"+k)))delete keep[k];localStorage.setItem("dels",JSON.stringify(keep))}catch(_){}
   const n=new Date();try{localStorage.setItem("lastSync",`${n.getMonth()+1}/${n.getDate()} ${hm(n.getHours()*60+n.getMinutes())}`)}catch(_){}
   if(changed||manual){await load();render()}
