@@ -52,7 +52,7 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
 .th img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .th .x{position:absolute;top:-8px;right:-8px;width:40px;height:40px;border-radius:20px;border:2px solid var(--bg);background:var(--ng);color:#fff;font-size:20px}
 #bar{display:flex;align-items:center;padding-right:10px}#bar #dayinfo{flex:1}
-#rv{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700}
+#rv{position:fixed;right:18px;bottom:calc(158px + env(safe-area-inset-bottom));height:56px;padding:0 20px;border-radius:28px;border:0;background:var(--head);color:#fff;font:inherit;font-weight:700;z-index:30;box-shadow:0 3px 10px #0005}
 .rcard{border:1.5px solid var(--line);border-left:6px solid var(--cc);border-radius:10px;padding:8px 10px;margin:8px 0}
 .rcard p{margin:4px 0;font-size:15px;white-space:pre-wrap}.rcard small{color:var(--sub)}
 .rph{display:flex;gap:6px;flex-wrap:wrap}.rph img{width:72px;height:72px;object-fit:cover;border-radius:8px}
@@ -83,13 +83,14 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
   <button class="nav" id="next" aria-label="次の日">›</button>
   <button class="nav" id="menu" aria-label="データの保存とバックアップ">☰</button>
 </header>
-<div id="bar"><div id="dayinfo"></div><button type="button" id="rv">振り返り</button></div>
+<div id="bar"><div id="dayinfo"></div></div>
+<button type="button" id="rv">📋 振り返り</button>
 <div id="adbox"></div>
 <div id="tl"></div>
 <div id="sp" style="height:calc(160px + env(safe-area-inset-bottom))"></div>
 <div id="mv" style="display:none"></div>
 <div id="toast" role="status"></div>
-<div id="tabs"><button type="button" id="t1" class="on">タイムライン</button><button type="button" id="t2">1か月</button></div>
+<div id="tabs"><button type="button" id="t1" class="on">24時間</button><button type="button" id="t2">カレンダー</button></div>
 <button id="fab" aria-label="予定を追加">＋</button>
 
 <dialog id="dlg">
@@ -97,6 +98,7 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
     <label for="t">予定名</label>
     <input type="text" id="t" maxlength="60" autocomplete="off" enterkeyhint="done">
     <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="ad" style="width:26px;height:26px"> 終日（時刻なし）</label>
+    <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="cal" style="width:26px;height:26px"> カレンダーにも表示する</label>
     <div class="row">
       <div><label for="sd">開始日</label><input type="date" id="sd"></div>
       <div id="stw"><label for="s">開始時刻</label><input type="text" id="s" inputmode="numeric" placeholder="1530" autocomplete="off"></div>
@@ -246,20 +248,20 @@ function renderMonth(){
  for(let i=0;i<rows*7;i++){
   const d=new Date(y,m-1,1-off+i),k=ymd(d),c=document.createElement("div");
   c.className="mc"+(d.getMonth()!==m-1?" out":"")+(k===today?" today":"")+(k===day?" sel":"");
-  const L=allEv.filter(e=>e.sd<=k&&k<=e.ed).sort((a,b)=>(b.allday-a.allday)||a.start-b.start);
+  const L=allEv.filter(e=>e.cal!==false&&e.sd<=k&&k<=e.ed).sort((a,b)=>(b.allday-a.allday)||a.start-b.start);
   c.innerHTML=`<b>${d.getDate()}</b>`+L.slice(0,3).map(e=>`<i class="${e.done?"dn":""}" style="--cc:${cat(e.cat).color}">${esc(e.title)}</i>`).join("")+(L.length>3?`<small>+${L.length-3}件</small>`:"");
   c.onclick=()=>{day=k;setTab("day")};g.appendChild(c)}
  box.appendChild(g);
 }
 async function setTab(t){tab=t;await load();render();scrollTo(0,0)}
 function render(){
- const dm=tab==="day";["tl","sp","bar","adbox"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=dm?"none":"";
+ const dm=tab==="day";["tl","sp","bar","adbox","rv"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=dm?"none":"";
  $("t1").classList.toggle("on",dm);$("t2").classList.toggle("on",!dm);
  if(!dm){renderMonth();return}
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const done=events.filter(e=>e.done).length;
- $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v12）";
+ $("dayinfo").textContent=(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v13）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<24;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const hit=document.createElement("div");hit.className="hit";tl.appendChild(hit);
@@ -320,7 +322,7 @@ const dlg=$("dlg");
 function openDlg(ev,startMin){
  editing=ev;dirty=false;$("err").textContent="";
  const s=ev?ev.start:(startMin??Math.min(23*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/30)*30));
- $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
+ $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("cal").checked=ev?ev.cal!==false:tab==="month";$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
  fillCats(ev?ev.cat:"pe");$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
  curId=ev?ev.id:crypto.randomUUID();ph=[];phDel=[];renderPh();
  dlg.showModal();if(!ev)$("t").focus();
@@ -340,7 +342,7 @@ $("save").onclick=async()=>{
   if(s==null||e==null)return $("err").textContent="時刻は数字で入力してください（例：1530）。";
   if(sd===edv&&e<=s)return $("err").textContent="終了は開始より後にしてください。"}
  const ev=editing||{id:curId,done:false};
- Object.assign(ev,{title:t,sd,ed:edv,date:sd,allday:ad,start:s,end:e,cat:$("c").value,memo:$("m").value,updatedAt:Date.now()});
+ Object.assign(ev,{title:t,sd,ed:edv,date:sd,allday:ad,cal:$("cal").checked,start:s,end:e,cat:$("c").value,memo:$("m").value,updatedAt:Date.now()});
  await put(ev);
  for(const p of ph)if(p.isNew)await wrap(ptx("readwrite").put({id:p.id,ev:ev.id,blob:p.blob}));
  for(const id of phDel)await wrap(ptx("readwrite").delete(id));
