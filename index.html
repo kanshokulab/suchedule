@@ -82,6 +82,15 @@ input[type=text],input[type=date],input[type=password],select,textarea{width:100
 .mh span:first-child{color:var(--sun)}.mh span:last-child{color:var(--sat)}
 html.hasbg{background:linear-gradient(var(--veil),var(--veil)),var(--bgimg) center/cover fixed}
 html.hasbg body{background:transparent}
+.wkt{display:block;margin:6px 10px;min-height:44px;width:calc(100% - 20px);border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:15px}
+.wr{display:grid;grid-template-columns:66px 1fr;gap:8px;margin:0 10px 8px;padding:8px;border:1.5px solid var(--line);border-radius:12px}
+.wr.today{border-color:var(--now);border-width:2.5px}
+.wd{text-align:center;line-height:1.2}.wd b{font-size:24px;display:block}.wd span{font-size:15px}.wd small{display:block;font-size:12px;color:var(--sub)}
+.wr.sat .wd b,.wr.sat .wd span{color:var(--sat)}.wr.sun .wd b,.wr.sun .wd span{color:var(--sun)}
+.we i{display:block;font-style:normal;border-left:5px solid var(--cc);background:color-mix(in srgb,var(--cc) 22%,transparent);border-radius:6px;padding:4px 8px;margin-bottom:4px;font-size:16px}
+.we i.hd{--cc:var(--sun);color:var(--sun);font-weight:700}.we i.dn{text-decoration:line-through;opacity:.6}
+.we .tm{color:var(--sub);font-size:14px;margin-right:6px}.we .no{color:var(--sub);font-size:15px}
+#wv{padding-bottom:170px}
 #err{color:var(--ng);min-height:1.4em;margin:6px 0 0;font-size:15px}
 #empty{padding:6px 14px;color:var(--sub)}
 </style>
@@ -101,8 +110,9 @@ html.hasbg body{background:transparent}
 <div id="tl"></div>
 <div id="sp" style="height:calc(160px + env(safe-area-inset-bottom))"></div>
 <div id="mv" style="display:none"></div>
+<div id="wv" style="display:none"></div>
 <div id="toast" role="status"></div>
-<div id="tabs"><button type="button" id="t1" class="on">24時間</button><button type="button" id="t2">カレンダー</button></div>
+<div id="tabs"><button type="button" id="t1" class="on">24時間</button><button type="button" id="t2">カレンダー</button><button type="button" id="t3">1週間</button></div>
 <button id="fab" aria-label="予定を追加">＋</button>
 
 <dialog id="dlg">
@@ -113,7 +123,7 @@ html.hasbg body{background:transparent}
     <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="cal" style="width:26px;height:26px"> カレンダーにも表示する</label>
     <label style="display:flex;align-items:center;gap:10px;min-height:48px"><input type="checkbox" id="chk" style="width:26px;height:26px"> 完了チェックを使う</label>
     <label for="col">24時間の画面での列</label>
-    <select id="col"><option value="0">左の列（予定）</option><option value="1">右の列（実働）</option></select>
+    <select id="col"><option value="0">左</option><option value="1">右</option></select>
     <div class="row">
       <div><label for="sd">開始日</label><input type="date" id="sd"></div>
       <div id="stw"><label for="s">開始時刻</label><input type="text" id="s" inputmode="numeric" placeholder="1530" autocomplete="off"></div>
@@ -184,7 +194,7 @@ html.hasbg body{background:transparent}
 
 <script>
 const H=56,$=id=>document.getElementById(id);
-let day=ymd(new Date()),events=[],allEv=[],tab="day",mon=day.slice(0,7),editing=null,dirty=false;
+let day=ymd(new Date()),events=[],allEv=[],tab="day",mon=day.slice(0,7),wk=day,wkAll=false,editing=null,dirty=false;
 const norm=e=>{e.sd=e.sd||e.date;e.ed=e.ed||e.sd;e.allday=!!e.allday;e.start=e.start||0;e.end=e.end||0;return e};
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function shift(s,n){const d=new Date(s+"T00:00");d.setDate(d.getDate()+n);return ymd(d)}
@@ -234,9 +244,11 @@ $("cdone").onclick=()=>{cats.forEach(c=>c.name=c.name.trim()||"無題");saveCats
 
 /* ---- time input ---- */
 function pt(v){v=(v||"").trim().replace(/[：:]/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));if(!/^\d{1,4}$/.test(v))return null;let h,m;if(v.length<=2){h=+v;m=0}else{h=+v.slice(0,-2);m=+v.slice(-2)}if(m>59||h>24||(h===24&&m))return null;return h*60+m}
-let lastSd="",lastCol=0;
+let lastSd="",lastCol=0,catTouched=false;
 const adSync=()=>{$("stw").style.display=$("etw").style.display=$("ad").checked?"none":""};
 $("ad").onchange=adSync;
+$("c").onchange=()=>{catTouched=true};
+$("col").onchange=()=>{if(!editing&&!catTouched)$("c").value=cats[Math.min(+$("col").value,cats.length-1)].id};
 $("sd").onchange=()=>{const n=$("sd").value;if($("ed").value===lastSd||$("ed").value<n)$("ed").value=n;lastSd=n};
 
 /* ---- copy ---- */
@@ -261,6 +273,23 @@ function lanes(list){
  if(cl.length)flush();return out;
 }
 
+function renderWeek(){
+ const f=k=>{const d=new Date(k+"T00:00");return `${d.getMonth()+1}/${d.getDate()}`},td=ymd(new Date());
+ $("dateBtn").textContent=`${f(wk)}〜${f(shift(wk,6))}`;
+ const box=$("wv");box.innerHTML="";
+ const tg=document.createElement("button");tg.type="button";tg.className="wkt";
+ tg.textContent=wkAll?"表示：すべての予定（タップで切り替え）":"表示：カレンダーの予定（タップで切り替え）";
+ tg.onclick=()=>{wkAll=!wkAll;renderWeek()};box.appendChild(tg);
+ for(let i=0;i<7;i++){
+  const k=shift(wk,i),w=new Date(k+"T00:00").getDay(),hn=hol(k),rk=rokuyo(k),row=document.createElement("div");
+  row.className="wr"+(k===td?" today":"")+(w===6?" sat":"")+((w===0||hn)?" sun":"");
+  const L=allEv.filter(e=>(wkAll||e.cal!==false)&&e.sd<=k&&k<=e.ed).sort((a,b)=>(b.allday-a.allday)||a.start-b.start);
+  const chips=L.map(e=>{const tm=e.allday?"終日":hm(e.sd===k?e.start:0)+"–"+hm(e.ed===k?e.end:1440);
+   return `<i class="${e.done&&e.chk!==false?"dn":""}" style="--cc:${cat(e.cat).color}"><span class="tm">${tm}</span>${esc(e.title)}</i>`}).join("");
+  row.innerHTML=`<div class="wd"><b>${+k.slice(8)}</b><span>${"日月火水木金土"[w]}</span><small>${rk}</small></div><div class="we">${hn?`<i class="hd">${hn}</i>`:""}${chips||(hn?"":'<span class="no">予定なし</span>')}</div>`;
+  row.onclick=()=>{day=k;setTab("day")};box.appendChild(row);
+ }
+}
 function renderMonth(){
  const [y,m]=mon.split("-").map(Number),first=new Date(y,m-1,1),off=first.getDay(),dn=new Date(y,m,0).getDate(),rows=Math.ceil((off+dn)/7),today=ymd(new Date());
  $("dateBtn").textContent=`${y}年${m}月`;
@@ -276,13 +305,13 @@ function renderMonth(){
 }
 async function setTab(t){tab=t;await load();render();scrollTo(0,0)}
 function render(){
- const dm=tab==="day";["tl","sp","bar","adbox","rv"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=dm?"none":"";
- $("t1").classList.toggle("on",dm);$("t2").classList.toggle("on",!dm);
- if(!dm){renderMonth();return}
+ const dm=tab==="day";["tl","sp","bar","adbox","rv"].forEach(i=>$(i).style.display=dm?"":"none");$("mv").style.display=tab==="month"?"":"none";$("wv").style.display=tab==="week"?"":"none";
+ $("t1").classList.toggle("on",dm);$("t2").classList.toggle("on",tab==="month");$("t3").classList.toggle("on",tab==="week");
+ if(tab==="month"){renderMonth();return}if(tab==="week"){renderWeek();return}
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const cs=events.filter(e=>e.chk!==false),done=cs.filter(e=>e.done).length,hn=hol(day),rk=rokuyo(day);
- $("dayinfo").textContent=(hn?hn+"　":"")+(rk?rk+"　":"")+(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v15）";
+ $("dayinfo").textContent=(hn?hn+"　":"")+(rk?rk+"　":"")+(events.length?`予定 ${events.length}件 ／ 完了 ${done}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v18）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<25;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const vd=document.createElement("div");vd.className="vdiv";vd.style.left="calc(52px + (100% - 52px)/2)";tl.appendChild(vd);
@@ -298,7 +327,7 @@ function render(){
   const e=x.e,el=document.createElement("div");
   el.className=`ev${e.done&&e.chk!==false?" done":""}${e.nx?" nx":""}`;
   el.style.cssText=`top:${e.start/60*H}px;height:${Math.max((e.end-e.start)/60*H,30)}px;left:calc(52px + (100% - 52px)*${x.c/2} + ${x.lane*16}px);width:calc((100% - 52px)/2 - ${x.lane*16}px - 3px);z-index:${x.lane+2}`;
-  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${e.col?"実働":"予定"}（${esc(cat(e.cat).name)}）${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
+  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${esc(cat(e.cat).name)}${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
   let sx=0,sy=0;const stop=()=>clearTimeout(el._t);
   el.oncontextmenu=ev=>ev.preventDefault();
   el.onpointerdown=ev=>{el._lp=false;sx=ev.clientX;sy=ev.clientY;stop();el._t=setTimeout(()=>{el._lp=true;copyEvent(e._ev)},500)};
@@ -347,8 +376,8 @@ const dlg=$("dlg");
 function openDlg(ev,startMin){
  editing=ev;dirty=false;$("err").textContent="";
  const s=ev?ev.start:(startMin??Math.min(23*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/30)*30));
- $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("cal").checked=ev?ev.cal!==false:tab==="month";$("chk").checked=ev?ev.chk!==false:false;$("col").value=String(ev?(ev.col||0):lastCol);$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
- fillCats(ev?ev.cat:"pe");$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
+ $("t").value=ev?ev.title:"";$("s").value=hm(s);$("e").value=hm(ev?ev.end:Math.min(s+60,1439));$("ad").checked=!!(ev&&ev.allday);$("cal").checked=ev?ev.cal!==false:tab!=="day";$("chk").checked=ev?ev.chk!==false:false;$("col").value=String(ev?(ev.col||0):lastCol);$("sd").value=ev?ev.sd:day;$("ed").value=ev?ev.ed:day;lastSd=$("sd").value;adSync();
+ catTouched=false;fillCats(ev?ev.cat:cats[Math.min(lastCol,cats.length-1)].id);$("m").value=ev?ev.memo:"";$("del").style.display=ev?"":"none";
  curId=ev?ev.id:crypto.randomUUID();ph=[];phDel=[];renderPh();
  dlg.showModal();if(!ev)$("t").focus();
  if(ev)getPhotos(ev.id).then(a=>{ph=a.map(p=>({id:p.id,blob:p.blob,url:URL.createObjectURL(p.blob)}));renderPh()});
@@ -432,7 +461,7 @@ $("rv").onclick=async()=>{
   const h=document.createElement("h3");h.textContent=`${label}（${arr.length}件）`;box.appendChild(h);
   for(const e of arr){
    const d=document.createElement("div");d.className="rcard";d.style.setProperty("--cc",cat(e.cat).color);
-   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${e.col?"実働":"予定"}（${esc(cat(e.cat).name)}）</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
+   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${esc(cat(e.cat).name)}</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
    const ps=await getPhotos(e.id);
    if(ps.length){const w=document.createElement("div");w.className="rph";
     ps.forEach(p=>{const u=URL.createObjectURL(p.blob);rUrls.push(u);const i=document.createElement("img");i.src=u;i.alt="添付写真";i.onclick=()=>{$("vimg").src=u;$("vw").showModal()};w.appendChild(i)});d.appendChild(w)}
@@ -577,20 +606,21 @@ document.addEventListener("touchend",e=>{
  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8){n=dx<0?1:-1;hz=true}
  else if(Math.abs(dy)>110&&Math.abs(dy)>Math.abs(dx)*1.8){if(dy<0&&tAt==="b")n=1;else if(dy>0&&tAt==="t")n=-1}
  if(!n)return;
- (async()=>{const y=window.scrollY;if(tab==="day")await go(shift(day,n));else mshift(n);if(hz)scrollTo(0,y)})();
+ (async()=>{const y=window.scrollY;await nav(n);if(hz)scrollTo(0,y)})();
 },{passive:true});
 
 /* ---- nav ---- */
 const go=async d=>{day=d;await load();render();scrollTo(0,0)};
 const mshift=n=>{const[y,m]=mon.split("-").map(Number);mon=ymd(new Date(y,m-1+n,1)).slice(0,7);render()};
-$("prev").onclick=()=>tab==="day"?go(shift(day,-1)):mshift(-1);$("next").onclick=()=>tab==="day"?go(shift(day,1)):mshift(1);
-$("t1").onclick=()=>setTab("day");$("t2").onclick=()=>{mon=day.slice(0,7);setTab("month")};
-$("today").onclick=async()=>{if(tab==="month"){mon=ymd(new Date()).slice(0,7);render();return}await go(ymd(new Date()));const m=new Date();scrollTo(0,Math.max(0,(m.getHours()-1)*H))};
+const nav=n=>tab==="day"?go(shift(day,n)):tab==="month"?mshift(n):(wk=shift(wk,7*n),render());
+$("prev").onclick=()=>nav(-1);$("next").onclick=()=>nav(1);
+$("t1").onclick=()=>setTab("day");$("t2").onclick=()=>{mon=day.slice(0,7);setTab("month")};$("t3").onclick=()=>{wk=ymd(new Date());setTab("week")};
+$("today").onclick=async()=>{if(tab==="week"){wk=ymd(new Date());render();return}if(tab==="month"){mon=ymd(new Date()).slice(0,7);render();return}await go(ymd(new Date()));const m=new Date();scrollTo(0,Math.max(0,(m.getHours()-1)*H))};
 $("dateBtn").onclick=()=>{if(tab!=="day")return;$("picker").value=day;$("picker").showPicker?.()};
 $("picker").onchange=e=>e.target.value&&go(e.target.value);
 $("fab").onclick=()=>openDlg(null);
 
-(async()=>{await open();applyBg();await load();render();if(sess)syncNow();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
+(async()=>{const q=new URLSearchParams(location.search).get("tab");if(["day","month","week"].includes(q))tab=q;await open();applyBg();await load();render();if(sess)syncNow();scrollTo(0,Math.max(0,(new Date().getHours()-1)*H));
  if("serviceWorker"in navigator){if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());navigator.serviceWorker.register("sw.js").catch(()=>{})}
  navigator.storage?.persist?.();})().catch(e=>{$('dayinfo').textContent='起動に失敗しました：'+e});
 </script>
