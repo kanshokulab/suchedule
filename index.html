@@ -318,7 +318,7 @@ function render(){
  const d=new Date(day+"T00:00"),wd="日月火水木金土"[d.getDay()];
  $("dateBtn").textContent=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
  const hn=hol(day),rk=rokuyo(day);
- $("dayinfo").textContent=(hn?hn+"　":"")+(rk?rk+"　":"")+(events.length?`予定 ${events.length}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v20）";
+ $("dayinfo").textContent=(hn?hn+"　":"")+(rk?rk+"　":"")+(events.length?`予定 ${events.length}件`:"予定なし。空いている時間をタップして追加できます。")+"　（v21）";
  const tl=$("tl");tl.innerHTML="";
  for(let h=0;h<25;h++){const r=document.createElement("div");r.className="hr";r.style.top=h*H+"px";r.style.height=H+"px";r.innerHTML=`<span>${h}:00</span>`;tl.appendChild(r)}
  const vd=document.createElement("div");vd.className="vdiv";vd.style.left="calc(52px + (100% - 52px)/2)";tl.appendChild(vd);
@@ -334,7 +334,7 @@ function render(){
   const e=x.e,el=document.createElement("div");
   el.className=`ev${e.nx?" nx":""}`;
   el.style.cssText=`top:${e.start/60*H}px;height:${Math.max((e.end-e.start)/60*H,30)}px;left:calc(52px + (100% - 52px)*${x.c/2} + ${x.lane*16}px);width:calc((100% - 52px)/2 - ${x.lane*16}px - 3px);z-index:${x.lane+2}`;
-  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}・${esc(cat(e.cat).name)}${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
+  el.style.setProperty('--cc',cat(e.cat).color);el.innerHTML=`<b>${esc(e.title)}</b><small>${hm(e.start)}–${hm(e.end)}${e.memo?"・"+esc(e.memo.replace(/\s+/g," ")):""}${photoCount[e.id]?" 📷"+photoCount[e.id]:""}</small>`;
   let sx=0,sy=0;const stop=()=>clearTimeout(el._t);
   el.oncontextmenu=ev=>ev.preventDefault();
   el.onpointerdown=ev=>{el._lp=false;sx=ev.clientX;sy=ev.clientY;stop();el._t=setTimeout(()=>{el._lp=true;copyEvent(e._ev)},500)};
@@ -484,9 +484,8 @@ $("rv").onclick=async()=>{
  box.appendChild(tb);
  const addTk=()=>{const v=$("tkin").value.trim();if(!v)return;setTasks(day,[...dayTasks(day),{id:crypto.randomUUID(),t:v,d:false}]);$("tkin").value="";renderTk();$("tkin").focus()};
  $("tkadd").onclick=addTk;$("tkin").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addTk()}};renderTk();
- const hl=document.createElement("h3");hl.textContent="左の列の予定";box.appendChild(hl);
- const list=events.filter(e=>!e.col).sort((a,b)=>a.start-b.start);
- if(!list.length){const p=document.createElement("p");p.style.color="var(--sub)";p.textContent="この日の左の列の予定はありません。";box.appendChild(p)}
+ const hl=document.createElement("h3");hl.textContent="画像";box.appendChild(hl);
+ const list=events.filter(e=>!e.col&&photoCount[e.id]>0).sort((a,b)=>a.start-b.start);
  for(const e of list){
   const d=document.createElement("div");d.className="rcard";d.style.setProperty("--cc",cat(e.cat).color);
   d.innerHTML=`<b>${hm(e.start)}–${hm(e.end)}　${esc(e.title)}</b> <small>${esc(cat(e.cat).name)}</small>`+(e.memo?`<p>${esc(e.memo)}</p>`:"");
